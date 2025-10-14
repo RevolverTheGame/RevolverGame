@@ -25,7 +25,7 @@ const backEndProjectiles = {}
 
 //global player speed and spinspeed scaling
 const GLOBAL_PLAYER_SPEED = 0.3
-const GLOBAL_SPIN_SPEED = 1
+const GLOBAL_SPIN_SPEED = 1.5
 const GLOBAL_PLAYER_FRICTION = 0.99
 const GLOBAL_BULLET_INITIAL_VELOCITY_SCALER = 0.4
 
@@ -130,9 +130,9 @@ setInterval(() => {
       backEndPlayers[id].bulletSize += GLOBAL_SPIN_SPEED
     }
 
-    for (const id in backEndProjectiles) {
-      if(Math.sqrt(Math.pow((backEndPlayers[id].position.x - backEndProjectiles[id].position.x), 2) + Math.pow((backEndPlayers[id].position.y - backEndProjectiles[id].position.y), 2)) 
-        <= (backEndProjectiles[id].radius + backEndPlayers[id].radius)) {
+    for (const idProj in backEndProjectiles) {
+      if(Math.sqrt(Math.pow((backEndPlayers[id].position.x - backEndProjectiles[idProj].position.x), 2) + Math.pow((backEndPlayers[id].position.y - backEndProjectiles[idProj].position.y), 2)) 
+        <= (backEndProjectiles[idProj].radius + backEndPlayers[id].radius)) {
           backEndPlayers[id] = {
             position: {
               x: 500 * Math.random(),
@@ -153,7 +153,7 @@ setInterval(() => {
             sequenceNumber: 0,
             radius: 10
           }
-          delete backEndProjectiles[id]
+          delete backEndProjectiles[idProj]
         }
     }
 
