@@ -1,14 +1,19 @@
+import { PlayerCollision } from './public/js/functions/PlayerCollision.js'
 
+import express from 'express'
+import { Server } from 'socket.io'
+import http from 'http'
 
-const express = require('express') //nodemon thisfilename.js
+//const express = require('express') //nodemon thisfilename.js
 const app = express()
 
 
 //socket.io setup
-const http = require('http');
+//const http = require('http');
 const server = http.createServer(app);
-const { Server } = require('socket.io');
+//const { Server } = require('socket.io');
 const io = new Server(server, { pingInterval: 2000, pingTimeout: 5000 });
+
 
 const port = 3000
 const UPDATE_PHYSICS_INTERVAL = 15;
@@ -31,6 +36,7 @@ const GLOBAL_BULLET_INITIAL_VELOCITY_SCALER = 0.4
 
 //incremented each time we create a projectile so that eachprojectile has a uniqe id
 let projectileId = 0;
+
 io.on('connection', (socket) => {
   console.log('a user connected')
   backEndPlayers[socket.id] = {
@@ -128,6 +134,10 @@ setInterval(() => {
     if (backEndPlayers[id].playerIsSpinning) {
       backEndPlayers[id].rotationAngle += GLOBAL_SPIN_SPEED
       backEndPlayers[id].bulletSize += GLOBAL_SPIN_SPEED
+    }
+
+    for (const idPlayerCollision in backEndPlayers) {
+      PlayerCollision(backEndPlayers[id], backEndPlayers[idPlayerCollision])
     }
 
     for (const idProj in backEndProjectiles) {
