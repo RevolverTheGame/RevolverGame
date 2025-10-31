@@ -1,4 +1,6 @@
-class Projectile {
+import { c } from '../frontend.js'
+
+export class Projectile {
   constructor({ position, velocity, color, id, lifeSpanCounter }) {
     this.position = {
       x: position.x,

@@ -1,16 +1,29 @@
+import { UpdatePlayers, UpdateProjectiles } from './functions/ClientUpdates.js'
+import { render } from './functions/ClientRendering.js'
+import { ClientPhysics } from './functions/ClientPhysics.js'
 
 
-const canvas = document.querySelector('canvas')
-const c = canvas.getContext('2d')
+import { FIXED_TIMESTEP } from '../GlobalConstants.js'
+
+import { Player } from './classes/Player.js';
+import { Projectile } from './classes/Projectile.js';
+import { Particle } from './classes/Particle.js';
+import { Enemy } from './classes/Enemy.js';
+
+export const canvas = document.querySelector('canvas')
+
+export const c = canvas.getContext('2d')
 
 const socket = io();
 
 const scoreEl = document.querySelector('#scoreEl')
 
-const devicePixelRatio = window.devicePixelRatio || 1
+export const devicePixelRatio = window.devicePixelRatio
 
-canvas.width = innerWidth * devicePixelRatio
-canvas.height = innerHeight * devicePixelRatio
+canvas.width = window.innerWidth * devicePixelRatio
+canvas.height = window.innerHeight * devicePixelRatio
+
+c.scale(devicePixelRatio, devicePixelRatio)
 
 const x = canvas.width / 2
 const y = canvas.height / 2
@@ -18,154 +31,81 @@ const y = canvas.height / 2
 const frontEndPlayers = {}
 const frontEndProjectiles = {}
 
+let setSpin = false //when client starts game they will by default not be pressing any key until they do 
+
+
+let pendingBackendPlayers = null
+let pendingBackendProjectiles = null
+
+
 
 socket.on('updatePlayers', (backEndPlayers) => {
-  for (const id in backEndPlayers) {
-    const backEndPlayer = backEndPlayers[id]
-
-    if (!frontEndPlayers[id]) {
-      frontEndPlayers[id] = new Player({
-        position: {
-          x: backEndPlayer.position.x,
-          y: backEndPlayer.position.y
-        },
-        velocity: {
-          x: backEndPlayer.velocity.x,
-          y: backEndPlayer.velocity.y
-        },
-        playerFriction: backEndPlayer.playerFriction,
-        color: backEndPlayer.color,
-        rotationAngle: backEndPlayer.rotationAngle,
-        bulletSize: backEndPlayer.bulletSize,
-        spinSpeed: backEndPlayer.spinSpeed,
-        playerSpeed: backEndPlayer.playerSpeed, 
-        bulletDistPlayer: backEndPlayer.bulletDistPlayer,
-        radius: backEndPlayer.radius
-      })
-    } else {
-
-      //sync front end postion and velocity up with backend when we call update player
-      frontEndPlayers[id].position.x = backEndPlayer.position.x
-      frontEndPlayers[id].position.y = backEndPlayer.position.y
-      frontEndPlayers[id].velocity.x = backEndPlayer.velocity.x
-      frontEndPlayers[id].velocity.y = backEndPlayer.velocity.y
-
-      //sync our rotation angle bullet size and spin state every time we update player
-      frontEndPlayers[id].rotationAngle = backEndPlayer.rotationAngle
-      frontEndPlayers[id].bulletSize = backEndPlayer.bulletSize
-      frontEndPlayers[id].playerIsSpinning = backEndPlayer.playerIsSpinning
-
-      if (id === socket.id) {
-        for (let i = backEndPlayer.sequenceNumber; i <= sequenceNumber; i++) {
-          frontEndPlayers[id].update()
-          console.log("player adjustment")
-        }
-        sequenceNumber -= backEndPlayer.sequenceNumber
-        backEndPlayer.sequenceNumber = 0
-        console.log("end player adjustment")
-      }
-    }
-  }
-
-
-  for (const id in frontEndPlayers) {
-    if (!backEndPlayers[id]) {
-      delete frontEndPlayers[id]
-    }
-  }
+  pendingBackendPlayers = backEndPlayers
 })
-
-
 
 socket.on('updateProjectiles', (backEndProjectiles) => {
-  for (const id in backEndProjectiles) {
-    const backEndProjectile = backEndProjectiles[id]
-    if (!frontEndProjectiles[id]) {
-      frontEndProjectiles[id] = new Projectile({
-        position: {
-          x: backEndProjectile.position.x,
-          y: backEndProjectile.position.y
-        },
-        velocity: {
-          x: backEndProjectile.velocity.x,
-          y: backEndProjectile.velocity.y
-        },
-        color: backEndProjectile.color, 
-        id: backEndProjectile.id, 
-        lifeSpanCounter: backEndProjectile.lifeSpanCounter
-      })
-    }
-  }
-
-  for (const id in frontEndProjectiles) {
-    if (!backEndProjectiles[id]) {
-      delete frontEndProjectiles[id]
-    }
-  }
+  pendingBackendProjectiles = backEndProjectiles
 })
 
-
-
+let accumulator = 0
+let lastTime = performance.now()
 let animationId
 
-function animate() {
-  animationId = requestAnimationFrame(animate)
-  c.fillStyle = 'rgba(0, 0, 0, 0.3)'
-  c.fillRect(0, 0, canvas.width, canvas.height)
+function gameLoop(now) {
+  animationId = requestAnimationFrame(gameLoop)
 
-  for (const id in frontEndPlayers) {
-    const frontEndPlayer = frontEndPlayers[id]
-    if (frontEndPlayer.target) {
-      frontEndPlayers[id].target.location.x += (frontEndPlayers[id].target.location.x - frontEndPlayers[id].location.x) * 0.5
-      frontEndPlayers[id].target.location.y += (frontEndPlayers[id].target.location.y - frontEndPlayers[id].location.y) * 0.5
-      console.log("player update")
+  const delta = (now - lastTime) / 1000 // seconds
+  lastTime = now
+  accumulator += delta
+
+
+  while (accumulator >= FIXED_TIMESTEP) {
+
+    if (pendingBackendPlayers) {
+      UpdatePlayers(pendingBackendPlayers, frontEndPlayers);
+      pendingBackendPlayers = null;
     }
-    frontEndPlayer.draw()
+
+    if (pendingBackendProjectiles) {
+      UpdateProjectiles(pendingBackendProjectiles, frontEndProjectiles);
+      pendingBackendProjectiles = null;
+    }
+
+
+    // store previous position for interpolation
+    for (const id in frontEndPlayers) {
+      frontEndPlayers[id].prevPosition = { ...frontEndPlayers[id].position }
+    }
+
+
+    ClientPhysics(frontEndPlayers, frontEndProjectiles, FIXED_TIMESTEP)
+    accumulator -= FIXED_TIMESTEP
   }
 
-  for (const id in frontEndProjectiles) {
-    const frontEndProjectile = frontEndProjectiles[id]
-    frontEndProjectile.draw()
-  }
+  const alpha = accumulator / FIXED_TIMESTEP
+  render(frontEndPlayers, frontEndProjectiles, alpha)
 
 }
 
-animate()
-
-let setSpin = false
-const playerInputs = []
-let sequenceNumber = 0
-
-//moving players based off current client side information about velocities and positions
-setInterval(() => {
-  if (frontEndPlayers[socket.id]) {
-
-    socket.emit('playerInput', {setSpin , sequenceNumber})
-    
-  }
-
-  sequenceNumber++
-  
-  for (const id in frontEndProjectiles) {
-    const frontEndProjectile = frontEndProjectiles[id]
-    frontEndProjectile.update()
-  }
-
-    
-  for (const id in frontEndPlayers) {
-    const frontEndPlayer = frontEndPlayers[id]
-    frontEndPlayer.update()
-  }
-}, 15)
-
+requestAnimationFrame(gameLoop)
 
 window.addEventListener('keydown', () => {
   //check if frontend player exists, if so, setSpin
   setSpin = true
+  if (frontEndPlayers[socket.id]) {
+
+    socket.emit('playerInput', setSpin)
+
+  }
 })
 
 window.addEventListener('keyup', () => {
   //check if frontend player exists, if so, setSpin
   setSpin = false
+  if (frontEndPlayers[socket.id]) {
+
+    socket.emit('playerInput', setSpin)
+
+  }
 })
 

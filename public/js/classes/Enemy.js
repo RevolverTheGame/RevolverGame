@@ -1,4 +1,4 @@
-class Enemy {
+export class Enemy {
   constructor(x, y, radius, color, velocity) {
     this.x = x
     this.y = y

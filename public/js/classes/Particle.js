@@ -1,5 +1,8 @@
-const friction = 0.99
-class Particle {
+import { GLOBAL_PLAYER_FRICTION } from "../../GlobalConstants.js"
+
+const friction = GLOBAL_PLAYER_FRICTION
+
+export class Particle {
   constructor(x, y, radius, color, velocity) {
     this.x = x
     this.y = y
